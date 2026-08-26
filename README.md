@@ -200,7 +200,7 @@ The frontend expects the backend's Socket.IO server URL (configure via `.env`, e
 ## Project Structure
 
 ```
-mediroute/
+Rural Pulse/
 ├── backend/
 │   ├── graph/           # seed generator, adjacency list, Dijkstra/A*
 │   ├── models/          # Patient, Ambulance, Hospital
