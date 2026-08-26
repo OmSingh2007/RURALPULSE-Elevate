@@ -1,246 +1,139 @@
- # RURAL PULSE 🚑
+ # Rural Pulse 🚑
 
 **Real-time rural healthcare emergency dispatch and routing system**
 
-RURAL PULSE connects dispatchers, ambulances, and hospitals on one live backend state over WebSockets. A new emergency flows through a full pipeline — **Triage → Match Ambulance → Compute Route → Match Hospital → Notify Everyone Relevant** — with every step broadcasting targeted, role-specific updates in real time.
-
-Built for a 6-hour hackathon build with a live on-stage simulation in mind.
+🔗 **Live Demo:** [https://ruralpulse-elevate.vercel.app/](https://ruralpulse-elevate.vercel.app/)
 
 ---
 
-## Table of Contents
+## Project Overview
 
-- [Overview](#overview)
-- [Tech Stack](#tech-stack)
-- [Architecture](#architecture)
-- [Roles & Views](#roles--views)
-- [Core Pipeline](#core-pipeline)
-- [Data Models](#data-models)
-- [Graph Model & Routing](#graph-model--routing)
-- [Socket.IO Event Contract](#socketio-event-contract)
-- [Edge Cases Handled](#edge-cases-handled)
-- [Getting Started](#getting-started)
-- [Project Structure](#project-structure)
-- [Build Order](#build-order)
-- [Roadmap / Stretch Goals](#roadmap--stretch-goals)
+Rural Pulse is a real-time dispatch and routing platform for rural emergency healthcare. It connects three types of users — **Dispatchers**, **Ambulances**, and **Hospitals** — to one live backend state over WebSockets, so that every emergency moves through a single automated pipeline:
 
----
+**Triage → Match Ambulance → Compute Route → Match Hospital → Notify Everyone Relevant**
 
-## Overview
+Instead of a phone-call-driven, manually coordinated response, Rural Pulse automatically scores incoming emergencies by urgency, finds the nearest available ambulance, computes the fastest route (accounting for live road closures), matches the patient to a qualified hospital with capacity, and pushes targeted real-time updates to exactly the people who need them — the assigned ambulance, the receiving hospital, and the dispatcher's control room.
 
-Three connected client types share one live backend:
+It was built as a hackathon project (6-hour build) around a live on-stage simulation: a scripted emergency is injected, an ambulance is auto-assigned and routed, a road closure is toggled live to demonstrate re-routing, and a hospital receives and acknowledges the incoming-patient alert — all within seconds, with no manual refresh anywhere.
 
-| Role | Sees |
-|---|---|
-| **Dispatcher** | All ambulances, patients, and hospitals — the control room |
-| **Ambulance** | Only its own assignment and route |
-| **Hospital** | Incoming-patient alerts before arrival, and reports its own readiness |
-
-State changes propagate to the right rooms only — no polling, no generic broadcast-everything dashboard.
-
-## Tech Stack
+### Technologies Used
 
 **Backend**
-- Node.js + Express (REST for setup/seed/CRUD)
-- Socket.IO (all real-time state)
-- In-memory graph + state store (Map/object-based) for demo speed; MongoDB/Mongoose optional if time allows after core logic works
+- **Node.js + Express** — REST endpoints for setup, seeding, and CRUD operations
+- **Socket.IO (server)** — all real-time state distribution across rooms (no polling)
+- **In-memory Map/object-based store** — graph and application state, chosen over a database for build speed and demo reliability
+- **MongoDB / Mongoose** *(optional, time-permitting)* — persistence layer added only after core real-time logic is working
 
 **Frontend**
-- React + Vite
-- Tailwind CSS
-- Socket.IO client
-- Custom SVG/Canvas graph renderer (or `react-map-gl`/Mapbox as an alternative) for the shared map component
+- **React + Vite** — UI and build tooling
+- **Tailwind CSS** — styling, clinical-blue visual theme
+- **Socket.IO (client)** — real-time subscription to backend events
+- **Custom SVG/Canvas graph renderer** — shared map component across all three views (alternative: `react-map-gl` / Mapbox for a real-map rendering)
 
-**Auth**
-- No heavy auth — a simple role-select handshake (`socket.emit('identify', { role, id })`) joins the correct Socket.IO room
+**Core Logic**
+- Custom-built graph (adjacency list), Dijkstra's algorithm with a binary min-heap, optional A* heuristic search, and a priority-queue-based triage/dispatch scheduler — all implemented from scratch, no routing library.
 
-## Architecture
+---
 
-```
-┌─────────────┐      Socket.IO       ┌──────────────────┐
-│  Dispatcher │◄────────────────────►│                  │
-├─────────────┤                      │                  │
-│  Ambulance  │◄────────────────────►│   Node/Express    │
-├─────────────┤                      │   + Socket.IO     │
-│  Hospital   │◄────────────────────►│   backend         │
-└─────────────┘                      │                  │
-                                      │  In-memory graph  │
-                                      │  + state store    │
-                                      └──────────────────┘
-```
+## Setup / Run Instructions
 
-Each client identifies its role on connect and joins a room (`ambulance:{id}`, `hospital:{id}`, or `dispatcher`). The backend emits targeted events per room rather than broadcasting full state to everyone.
+### Prerequisites
+- Node.js (v18+ recommended)
+- npm
 
-## Roles & Views
-
-### 1. Dispatcher (Control Room)
-- Full graph/map view: all nodes, ambulances (live markers), patients (color-coded by tier), edges (gray = open, dashed/red = closed)
-- Click an edge to toggle it closed/open (`roadClosureToggle`) — live demo control for dynamic road closures
-- Side panel: priority queue, ambulance fleet status, hospital capacity, and a feed of critical alerts / routing failures
-- "New Emergency" form to inject a scripted case live during a demo
-
-### 2. Ambulance
-- Focused, mobile-friendly single-ambulance view
-- Status card: Idle / En route to patient / En route to hospital
-- Cropped route view showing only this ambulance's current path
-- Manual "Mark Arrived" buttons for reliable on-stage demoing (real Geolocation API is a stretch goal)
-
-### 3. Hospital
-- Incoming Alerts section — prominent tier-colored cards with specialist, medicine, and ETA countdown, shown *before* the ambulance arrives
-- "Acknowledge / Prepping" button (`hospitalAck`) that notifies the dispatcher
-- Editable capacity panel (beds, medicine stock) that immediately affects backend matching
-
-### Visual Theme
-Light, clinical-blue palette:
-
-| Element | Color |
-|---|---|
-| Background | `#EEF3F9` |
-| Primary/active | `#2563EB` |
-| Tier 1 (critical) | `#DC2626` |
-| Tier 2 (urgent) | `#D97706` |
-| Tier 3 (standard) | `#64748B` |
-| Success/ready | `#16A34A` |
-
-## Core Pipeline
-
-1. **Triage** — `POST /api/emergency` or socket `newEmergency` scores symptoms into an `urgencyScore` + `tier`, then pushes into a global max-heap priority queue (tie-break by wait time).
-2. **Match Ambulance** — On every state change (new emergency, ambulance freed, road closed), the matcher re-runs over the *entire* queue, enabling pre-emption (a new Tier 1 can steal an ambulance already en route to a Tier 3). Uses `multiTargetShortestPath` from all idle ambulances to find the nearest one.
-3. **Match Hospital** — Filters hospitals by specialist availability, medicine stock, and bed capacity, then picks the lowest-ETA qualifying hospital via `multiTargetShortestPath`.
-4. **Notify Everyone Relevant** — Targeted events fire to the specific ambulance room, hospital room, and dispatcher room at each step.
-5. **Live Movement** — A server-side simulation tick (default: every 1s) advances each en-route ambulance along its path and emits position updates. Real Geolocation input is supported as an alternative/stretch path.
-
-## Data Models
-
-```js
-Patient/Emergency {
-  id, nodeId, symptoms: [String], requiredSpecialist: String,
-  requiredMedicine: [String], urgencyScore: Number, tier: 1 | 2 | 3,
-  status: "waiting" | "assigned" | "enroute" | "delivered",
-  assignedAmbulanceId, assignedHospitalId, createdAt
-}
-
-Ambulance {
-  id, currentNodeId,
-  status: "idle" | "enroute_to_patient" | "enroute_to_hospital" | "busy",
-  currentPatientId, routePath: [nodeId...], socketId
-}
-
-Hospital {
-  id, nodeId, specialistsOnShift: [String],
-  bedsAvailable: Number, medicineStock: { [name]: Number },
-  incomingPatients: [{ patientId, eta, requiredSpecialist, requiredMedicine, tier }],
-  socketId
-}
+### Backend
+```bash
+cd backend
+npm install
+npm run dev        # starts Express + Socket.IO server (default: http://localhost:4000)
 ```
 
-## Graph Model & Routing
+On startup, the backend runs the seed generator to procedurally create the demo graph (~500–2,000 nodes: villages, junctions, hospitals) and seeds initial ambulances and hospitals.
 
-The system targets 50,000+ nodes and 200,000+ weighted edges with dynamic road closures, built as an in-memory adjacency list:
+### Frontend
+```bash
+cd frontend
+npm install
+npm run dev         # starts Vite dev server (default: http://localhost:5173)
+```
 
+Configure the backend URL in a `.env` file at the frontend root:
+```
+VITE_SOCKET_URL=http://localhost:4000
+```
+
+### Running the Demo
+1. Start the backend, then the frontend.
+2. Open the app in three browser tabs/windows — pick a different role in each (Dispatcher, Ambulance, Hospital) from the role-select screen.
+3. From the Dispatcher view, click **New Emergency** to inject a case, or use the API directly:
+   ```bash
+   curl -X POST http://localhost:4000/api/emergency \
+     -H "Content-Type: application/json" \
+     -d '{"nodeId": "V12", "symptoms": ["chest pain"], "vitals": {}}'
+   ```
+4. Watch the pipeline run live: ambulance assignment → route computation → hospital match → alerts.
+5. Click any edge on the dispatcher's graph to toggle a road closure and observe the live re-route.
+
+---
+
+## Algorithm / Approach
+
+### 1. Triage & Prioritization
+Incoming emergencies are scored using a rule-based table: symptom keywords map to a base urgency score, with modifiers for severity flags in vitals. The result is an `urgencyScore` and a `tier` (1 = critical, 2 = urgent, 3 = standard). Emergencies are pushed into a **global max-heap priority queue**, ordered by urgency and tie-broken by wait time — deliberately not a FIFO array, since dispatch order must always favor the most critical case.
+
+### 2. Graph Model
+The road network is modeled as an in-memory weighted adjacency list:
 ```js
 graph = {
   nodes: Map<nodeId, { lat, lng, type: "village" | "hospital" | "junction" }>,
   edges: Map<nodeId, [{ to: nodeId, weight: Number, status: "open" | "closed" }]>
 }
 ```
+Edge weights represent travel time (distance plus a randomized speed factor). A parameterizable seed generator produces the demo graph and is designed to conceptually scale to 50,000+ nodes and 200,000+ edges.
 
-- A parameterizable seed generator procedurally creates the graph (demo scale: ~500–2,000 nodes; scales conceptually to 50k+)
-- **Dijkstra's algorithm** with a binary min-heap is the core shortest-path function, skipping closed edges
-- An optional **A\*** variant (haversine heuristic) shares the same interface for performance at scale
-- `multiTargetShortestPath(graph, sourceId, targetIds[])` runs Dijkstra once from a source and reads off distances to all candidate targets — avoids re-running per hospital/ambulance
-- Live re-routing: updating a single edge's status/weight re-triggers a re-route for any ambulance currently using that edge
+### 3. Routing
+- **Dijkstra's algorithm** with a binary min-heap priority queue is the core shortest-path function, skipping any edge with `status: "closed"`.
+- An optional **A\*** variant using haversine distance as the heuristic shares the same function interface, for better performance at scale.
+- **`multiTargetShortestPath(graph, sourceId, targetIds[])`** runs Dijkstra once from a single source and reads off distances to every candidate target in one pass — used to find the nearest of several idle ambulances, or the nearest of several qualifying hospitals, without repeating the search per candidate.
+- **Live re-routing**: when an edge's status or weight changes (e.g., a road closure), any ambulance whose current path uses that edge is automatically re-routed.
 
-```js
-function shortestPath(graph, sourceId, targetId, { ignoreClosedEdges: true })
-// returns { path: [nodeId...], distance, etaSeconds }
-```
+### 4. Matching Pipeline
+- **Ambulance matching** re-runs over the *entire* priority queue on every relevant state change (new emergency, ambulance freed, road closed) — not just the newest item. This enables **pre-emption**: a new Tier 1 emergency can reassign an ambulance already en route to a Tier 3, returning that patient to the queue.
+- **Hospital matching** filters candidates by specialist availability, medicine stock, and bed capacity, then selects the lowest-ETA qualifying hospital via `multiTargetShortestPath`. This filter is re-evaluated on every hospital state change, not just at request time.
 
-## Socket.IO Event Contract
+### 5. Live Movement
+A server-side simulation tick (`setInterval`, ~1s) advances each en-route ambulance one edge along its computed path and broadcasts position updates. Real ambulance-side Geolocation input (snapped to the nearest graph node) is supported as an alternative input path.
 
-| Event | Direction | Payload |
+---
+
+## Testing / Test Cases
+
+Testing focused on the required edge cases from the problem statement, each verified to be demo-able live rather than just logically handled:
+
+| # | Scenario | Expected Behavior |
 |---|---|---|
-| `identify` | client → server | `{ role, id }` — joins the right room |
-| `newEmergency` | client → server | `{ nodeId, symptoms, vitals }` |
-| `roadClosureToggle` | dispatcher → server | `{ edgeFrom, edgeTo, status }` |
-| `dispatchUpdate` | server → dispatcher room | full/partial state diff |
-| `ambulanceAssigned` | server → `ambulance:{id}` room | patient + route to pickup |
-| `routeAssigned` | server → `ambulance:{id}` room | route to hospital |
-| `ambulancePositionUpdate` | server → dispatcher + `ambulance:{id}` | live coordinates |
-| `incomingPatientAlert` | server → `hospital:{id}` room | patient + ETA + requirements |
-| `hospitalAck` | hospital → server → dispatcher | prepping confirmation |
-| `criticalAlert` / `routingFailure` | server → dispatcher room | edge-case notices |
+| 1 | No direct route exists between ambulance/patient/hospital | Backend retries ignoring the most-recently-closed edge or widens the search; if still unreachable, emits `routingFailure` to the dispatcher instead of crashing |
+| 2 | Required specialist unavailable at the nearest hospital | Matcher skips that hospital and continues to the next-nearest qualifying one; emits `criticalAlert` if no hospital qualifies within a reasonable radius |
+| 3 | All ambulances currently occupied | New patient stays queued; a higher-tier arrival pre-empts a lower-tier assignment, and the freed ambulance's original patient re-enters the queue |
+| 4 | Hospital bed full or medicine depleted | Hospital is dynamically excluded from the candidate list on the next matching pass, not just at the original request time |
+| 5 | Simultaneous high-priority requests | Matcher re-runs over the whole priority queue on every tick/event and processes strictly in urgency order, confirmed with multiple concurrent `newEmergency` submissions |
+| 6 | Live road closure mid-route | Toggling an edge to `closed` via `roadClosureToggle` triggers an immediate recomputed route for any in-flight ambulance using that edge, visible on the dispatcher map |
+| 7 | Hospital capacity edited live | Adjusting beds/medicine stock from the Hospital view immediately affects the next matching pass on the backend |
 
-## Edge Cases Handled
+Core routing and scoring functions (`shortestPath`, `multiTargetShortestPath`, triage scoring, priority queue ordering) were written as pure functions and unit-tested with console-log assertions before wiring them into Socket.IO, per the build order — this isolated routing correctness from real-time/networking bugs.
 
-1. **No direct route available** — retries ignoring the most-recently-closed edge or widens search; if still unreachable, emits `routingFailure` to the dispatcher instead of crashing.
-2. **Required specialist unavailable at nearest hospital** — matcher skips it and continues to the next-nearest qualifying hospital; emits `criticalAlert` if none qualify.
-3. **All ambulances occupied** — patient stays queued; a new higher-tier patient can pre-empt a lower-tier assignment, returning the freed ambulance's original patient to the queue.
-4. **Hospital bed full or medicine depleted** — hospital is dynamically excluded from candidates on every state change, not just at request time.
-5. **Simultaneous high-priority requests** — the matcher re-runs over the *whole* priority queue on every tick/event, processing strictly in urgency order.
+---
 
-## Getting Started
+## Third-Party APIs & AI Tools
 
-### Backend
-```bash
-cd backend
-npm install
-npm run dev
-```
-
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The frontend expects the backend's Socket.IO server URL (configure via `.env`, e.g. `VITE_SOCKET_URL=http://localhost:4000`).
-
-## Project Structure
-
-```
-Rural Pulse/
-├── backend/
-│   ├── graph/           # seed generator, adjacency list, Dijkstra/A*
-│   ├── models/          # Patient, Ambulance, Hospital
-│   ├── pipeline/         # triage, matching, hospital matching
-│   ├── sockets/          # identify handshake, room management, event handlers
-│   ├── sim/              # ambulance movement simulation tick
-│   └── server.js
-├── frontend/
-│   ├── src/
-│   │   ├── components/   # shared map/graph renderer, status cards, alert cards
-│   │   ├── views/         # Dispatcher, Ambulance, Hospital
-│   │   ├── socket/        # Socket.IO client setup
-│   │   └── App.jsx
-│   └── vite.config.js
-└── README.md
-```
-
-## Build Order
-
-**Backend**
-1. Graph model + seed generator + Dijkstra/A* (console-tested before sockets)
-2. Priority queue + triage scoring
-3. Socket.IO rooms + `identify` handshake
-4. Full pipeline: emergency → ambulance match → hospital match → notifications
-5. Simulation tick for ambulance movement
-6. Edge cases (wired explicitly — these are graded)
-7. Persistence/DB, only if time remains
-
-**Frontend**
-1. Role-select screen + socket connection/`identify` handshake
-2. Shared map/graph rendering component (static first)
-3. Dispatcher view wired to real backend state
-4. Ambulance view (filtered reuse of the map component)
-5. Hospital view + alert cards + capacity editing
-6. Polish: color coding, status pills, alert animations
-
-## Roadmap / Stretch Goals
-
-- Real Geolocation API input from ambulance clients (server snaps coordinates to nearest graph node)
-- A* routing as the default for large-scale graphs
-- MongoDB/Mongoose persistence layer
-- Mapbox/`react-map-gl` real-map rendering in place of the SVG graph
+| Name | Type | Purpose |
+|---|---|---|
+| **Socket.IO** | Library | Real-time, room-based WebSocket communication between dispatcher, ambulance, and hospital clients |
+| **Express** | Library | REST endpoints for emergency creation, seeding, and setup/CRUD operations |
+| **React + Vite** | Framework/tooling | Frontend UI and fast dev build tooling |
+| **Tailwind CSS** | Library | Utility-first styling for the clinical-blue visual theme |
+| **react-map-gl / Mapbox** *(optional)* | Third-party API | Real-map rendering of nodes at actual lat/lng, as an alternative to the custom SVG graph |
+| **Browser Geolocation API** *(stretch goal)* | Browser API | Supplies real ambulance location as an alternative to server-side movement simulation |
+| **MongoDB / Mongoose** *(optional)* | Database/library | Persistence layer, added only if time remains after core real-time logic works |
+| **Antigravity** | AI development tool | Used to scaffold and generate the backend and frontend implementation from structured build prompts |
 
