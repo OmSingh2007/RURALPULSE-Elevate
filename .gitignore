@@ -10,6 +10,7 @@ bun-debug.log*
 
 # Dependencies
 node_modules/
+backend/node_modules/
 
 # Build outputs
 dist
@@ -19,6 +20,7 @@ build/
 .vinxi
 .tanstack/**
 .nitro
+backend/dist/
 coverage/
 
 # TypeScript incremental build cache
