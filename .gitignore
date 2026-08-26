@@ -6,35 +6,75 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+bun-debug.log*
 
-node_modules
+# Dependencies
+node_modules/
+
+# Build outputs
 dist
 dist-ssr
+build/
 .output
 .vinxi
 .tanstack/**
 .nitro
-.lovable/
 coverage/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Bun
+.bun-cache/
+
+# npm/pnpm lock files (this project uses Bun — package-lock.json is auto-generated noise)
+package-lock.json
+
+# Cache / temp
 .cache/
 .temp/
 tmp/
 temp/
 *.local
 
-# Environment files
+# Lovable platform
+.lovable/
+
+# Environment files — NEVER commit secrets
 .env
 .env.*
 !.env.example
+!.env.local.example
 
-# Wrangler / Cloudflare
+# Wrangler / Cloudflare Workers
 .wrangler/
 .dev.vars
+
+# Deployment platforms
+.vercel
+.netlify
+.railway
+
+# Supabase local dev
+supabase/.branches
+supabase/.temp
+
+# Security — private keys / certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Test reports & results
+playwright-report/
+test-results/
+junit.xml
+*.snap
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
 Thumbs.db
 *.suo
@@ -42,3 +82,9 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# OS junk
+ehthumbs.db
+Desktop.ini
+.Spotlight-V100
+.Trashes

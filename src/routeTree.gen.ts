@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DispatcherRouteImport } from './routes/dispatcher'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as AmbulanceAmbulanceIdRouteImport } from './routes/ambulance.$ambulanceId'
 import { Route as HospitalHospitalIdRouteImport } from './routes/hospital.$hospitalId'
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const DispatcherRoute = DispatcherRouteImport.update({
   id: '/dispatcher',
   path: '/dispatcher',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AmbulanceAmbulanceIdRoute = AmbulanceAmbulanceIdRouteImport.update({
@@ -38,12 +44,14 @@ const HospitalHospitalIdRoute = HospitalHospitalIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dispatcher': typeof DispatcherRoute
+  '/login': typeof LoginRoute
   '/ambulance/$ambulanceId': typeof AmbulanceAmbulanceIdRoute
   '/hospital/$hospitalId': typeof HospitalHospitalIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dispatcher': typeof DispatcherRoute
+  '/login': typeof LoginRoute
   '/ambulance/$ambulanceId': typeof AmbulanceAmbulanceIdRoute
   '/hospital/$hospitalId': typeof HospitalHospitalIdRoute
 }
@@ -51,19 +59,30 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dispatcher': typeof DispatcherRoute
+  '/login': typeof LoginRoute
   '/ambulance/$ambulanceId': typeof AmbulanceAmbulanceIdRoute
   '/hospital/$hospitalId': typeof HospitalHospitalIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/dispatcher' | '/ambulance/$ambulanceId' | '/hospital/$hospitalId'
+    | '/'
+    | '/dispatcher'
+    | '/login'
+    | '/ambulance/$ambulanceId'
+    | '/hospital/$hospitalId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dispatcher' | '/ambulance/$ambulanceId' | '/hospital/$hospitalId'
+  to:
+    | '/'
+    | '/dispatcher'
+    | '/login'
+    | '/ambulance/$ambulanceId'
+    | '/hospital/$hospitalId'
   id:
     | '__root__'
     | '/'
     | '/dispatcher'
+    | '/login'
     | '/ambulance/$ambulanceId'
     | '/hospital/$hospitalId'
   fileRoutesById: FileRoutesById
@@ -71,6 +90,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DispatcherRoute: typeof DispatcherRoute
+  LoginRoute: typeof LoginRoute
   AmbulanceAmbulanceIdRoute: typeof AmbulanceAmbulanceIdRoute
   HospitalHospitalIdRoute: typeof HospitalHospitalIdRoute
 }
@@ -89,6 +109,13 @@ declare module '@tanstack/react-router' {
       path: '/dispatcher'
       fullPath: '/dispatcher'
       preLoaderRoute: typeof DispatcherRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ambulance/$ambulanceId': {
@@ -111,6 +138,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DispatcherRoute: DispatcherRoute,
+  LoginRoute: LoginRoute,
   AmbulanceAmbulanceIdRoute: AmbulanceAmbulanceIdRoute,
   HospitalHospitalIdRoute: HospitalHospitalIdRoute,
 }

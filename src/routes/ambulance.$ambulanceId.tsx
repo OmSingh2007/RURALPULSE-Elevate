@@ -1,20 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { GraphMap } from "@/components/GraphMap";
+import { MapPanel } from "@/components/MapPanel";
 import { connect, emit } from "@/lib/mediroute/store";
 import { useWorld } from "@/lib/mediroute/useWorld";
+import { clearSession, useRequireSession } from "@/lib/mediroute/session";
 import { StatusPill, TierPill } from "@/components/Pills";
 
 export const Route = createFileRoute("/ambulance/$ambulanceId")({
   head: () => ({
     meta: [
-      { title: "Ambulance Crew View — MediRoute" },
+      { title: "Ambulance Crew View — Rural Pulse" },
       {
         name: "description",
         content:
           "Field view for an ambulance crew: current assignment, patient tier, live route to follow and manual arrival confirmations.",
       },
-      { property: "og:title", content: "Ambulance Crew View — MediRoute" },
+      { property: "og:title", content: "Ambulance Crew View — Rural Pulse" },
       {
         property: "og:description",
         content: "Follow your assigned route and confirm arrivals from the field.",
@@ -33,6 +34,7 @@ const HEADLINE: Record<string, string> = {
 function AmbulanceView() {
   const { ambulanceId } = Route.useParams();
   const world = useWorld();
+  useRequireSession("ambulance");
 
   useEffect(() => {
     if (!world.connected) connect("ambulance", ambulanceId);
@@ -46,8 +48,8 @@ function AmbulanceView() {
     return (
       <main className="p-6">
         <p className="text-sm text-muted-foreground">Unknown ambulance.</p>
-        <Link to="/" className="text-sm font-semibold text-primary">
-          Back to role select
+        <Link to="/login" onClick={() => clearSession()} className="text-sm font-semibold text-primary">
+          Back to sign in
         </Link>
       </main>
     );
@@ -70,8 +72,8 @@ function AmbulanceView() {
           </div>
           <h1 className="text-xl font-bold tracking-tight">Crew console</h1>
         </div>
-        <Link to="/" className="text-xs font-semibold text-primary">
-          Switch role
+        <Link to="/login" onClick={() => clearSession()} className="text-xs font-semibold text-primary">
+          Sign out
         </Link>
       </header>
 
@@ -107,7 +109,7 @@ function AmbulanceView() {
         <h2 className="mb-2 px-1 text-sm font-semibold tracking-wide uppercase text-muted-foreground">
           Route
         </h2>
-        <GraphMap focusAmbulanceId={amb.id} className="h-64 w-full" />
+        <MapPanel focusAmbulanceId={amb.id} className="h-64 w-full" />
         {amb.path.length > 1 && (
           <p className="mt-2 px-1 text-xs text-muted-foreground">
             {amb.path.map((id) => world.nodes.find((n) => n.id === id)?.name).join(" → ")}

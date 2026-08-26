@@ -9,7 +9,7 @@ import type {
 } from "./types";
 
 /**
- * Socket-shaped client for MediRoute.
+ * Socket-shaped client for Rural Pulse.
  *
  * Event names/payloads match the backend Socket.IO contract exactly. When
  * VITE_SOCKET_URL is set, swap `emit`/`on` onto a real socket.io-client

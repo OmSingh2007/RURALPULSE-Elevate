@@ -4,11 +4,11 @@ import type { GraphNode } from "@/lib/mediroute/types";
 
 interface GraphMapProps {
   /** When set, only this ambulance + its path is highlighted and the view crops to it. */
-  focusAmbulanceId?: string;
+  focusAmbulanceId?: string | undefined;
   /** When set, crops to this hospital node and its surroundings. */
-  focusNodeId?: string;
-  interactiveEdges?: boolean;
-  className?: string;
+  focusNodeId?: string | undefined;
+  interactiveEdges?: boolean | undefined;
+  className?: string | undefined;
 }
 
 const tierFill = (tier: 1 | 2 | 3) =>
@@ -108,7 +108,7 @@ export function GraphMap({
 
   return (
     <div className={className}>
-      <svg viewBox={viewBox} className="h-full w-full" role="img" aria-label="MediRoute network map">
+      <svg viewBox={viewBox} className="h-full w-full" role="img" aria-label="Rural Pulse network map">
         {world.edges.map((e) => {
           const a = world.nodes.find((n) => n.id === e.from)!;
           const b = world.nodes.find((n) => n.id === e.to)!;

@@ -1,22 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BellRing, Minus, Plus } from "lucide-react";
-import { GraphMap } from "@/components/GraphMap";
+import { MapPanel } from "@/components/MapPanel";
 import { MEDICINES } from "@/lib/mediroute/seed";
 import { connect, emit } from "@/lib/mediroute/store";
 import { useWorld } from "@/lib/mediroute/useWorld";
+import { clearSession, useRequireSession } from "@/lib/mediroute/session";
 import { TierPill } from "@/components/Pills";
 
 export const Route = createFileRoute("/hospital/$hospitalId")({
   head: () => ({
     meta: [
-      { title: "Hospital Desk — MediRoute" },
+      { title: "Hospital Desk — Rural Pulse" },
       {
         name: "description",
         content:
           "Hospital desk view: prominent incoming patient alerts with ETA countdown, acknowledgement, and live bed and medicine stock updates.",
       },
-      { property: "og:title", content: "Hospital Desk — MediRoute" },
+      { property: "og:title", content: "Hospital Desk — Rural Pulse" },
       {
         property: "og:description",
         content: "See inbound patients before they arrive and keep your capacity current.",
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/hospital/$hospitalId")({
 function HospitalView() {
   const { hospitalId } = Route.useParams();
   const world = useWorld();
+  useRequireSession("hospital");
 
   useEffect(() => {
     if (!world.connected) connect("hospital", hospitalId);
@@ -41,8 +43,8 @@ function HospitalView() {
     return (
       <main className="p-6">
         <p className="text-sm text-muted-foreground">Unknown hospital.</p>
-        <Link to="/" className="text-sm font-semibold text-primary">
-          Back to role select
+        <Link to="/login" onClick={() => clearSession()} className="text-sm font-semibold text-primary">
+          Back to sign in
         </Link>
       </main>
     );
@@ -59,10 +61,10 @@ function HospitalView() {
           <h1 className="text-2xl font-bold tracking-tight">{hospital.name}</h1>
         </div>
         <Link
-          to="/"
+          to="/login" onClick={() => clearSession()}
           className="rounded-lg border border-input bg-surface px-4 py-2 text-sm font-medium hover:bg-accent"
         >
-          Switch role
+          Sign out
         </Link>
       </header>
 
@@ -116,7 +118,7 @@ function HospitalView() {
           <h2 className="mb-2 px-1 text-sm font-semibold tracking-wide uppercase text-muted-foreground">
             Catchment
           </h2>
-          <GraphMap focusNodeId={hospital.nodeId} className="h-64 w-full" />
+          <MapPanel focusNodeId={hospital.nodeId} className="h-64 w-full" />
         </section>
       </div>
     </main>

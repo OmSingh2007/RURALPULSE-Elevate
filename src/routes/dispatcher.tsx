@@ -1,22 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Plus, X } from "lucide-react";
-import { GraphMap } from "@/components/GraphMap";
+import { MapPanel } from "@/components/MapPanel";
 import { MEDICINES, SYMPTOMS } from "@/lib/mediroute/seed";
 import { connect, emit, tierFor } from "@/lib/mediroute/store";
 import { useWorld } from "@/lib/mediroute/useWorld";
+import { clearSession, useRequireSession } from "@/lib/mediroute/session";
 import { TierPill, StatusPill } from "@/components/Pills";
 
 export const Route = createFileRoute("/dispatcher")({
   head: () => ({
     meta: [
-      { title: "Dispatcher Control Room — MediRoute" },
+      { title: "Dispatcher Control Room — Rural Pulse" },
       {
         name: "description",
         content:
           "Live rural dispatch control room: network map, tiered patient queue, ambulance fleet, hospital capacity and road closure toggles.",
       },
-      { property: "og:title", content: "Dispatcher Control Room — MediRoute" },
+      { property: "og:title", content: "Dispatcher Control Room — Rural Pulse" },
       {
         property: "og:description",
         content: "Watch ambulances, patients and road closures update live across the district.",
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/dispatcher")({
 
 function Dispatcher() {
   const world = useWorld();
+  useRequireSession("dispatcher");
   const [formOpen, setFormOpen] = useState(false);
 
   useEffect(() => {
@@ -56,10 +58,10 @@ function Dispatcher() {
             <Plus className="h-4 w-4" /> New emergency
           </button>
           <Link
-            to="/"
+            to="/login" onClick={() => clearSession()}
             className="rounded-lg border border-input bg-surface px-4 py-2.5 text-sm font-medium hover:bg-accent"
           >
-            Switch role
+            Sign out
           </Link>
         </div>
       </header>
@@ -72,7 +74,7 @@ function Dispatcher() {
             <Legend color="var(--tier-1)" label="Closed road" />
             <Legend color="var(--color-primary)" label="Active route" />
           </div>
-          <GraphMap interactiveEdges className="h-[420px] w-full lg:h-[560px]" />
+          <MapPanel interactiveEdges className="h-[420px] w-full lg:h-[560px]" />
         </section>
 
         <div className="space-y-4">
