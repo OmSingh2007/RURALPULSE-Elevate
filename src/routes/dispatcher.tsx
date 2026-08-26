@@ -228,8 +228,8 @@ function NewEmergencyForm({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
-      <div className="w-full max-w-md rounded-xl bg-card p-5 shadow-card">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-foreground/40 p-4 overflow-y-auto">
+      <div className="w-full max-w-md rounded-xl bg-card p-5 shadow-card overflow-y-auto max-h-[90vh]">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Report emergency</h2>
           <button onClick={onClose} aria-label="Close" className="text-muted-foreground">
